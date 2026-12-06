@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retail Demand &amp; Sales Intelligence — Presentation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #1C1917;
+    color: #1C1917;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .deck-shell {
+    width: 100%;
+    max-width: 1180px;
+    aspect-ratio: 16 / 9;
+    background: #FAFAF9;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.40);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide {
+    display: none;
+    flex: 1;
+    padding: 28px 40px 60px 40px;
+    flex-direction: column;
+    justify-content: flex-start;
+    border-top: 4px solid #1D4ED8;
+    overflow: hidden;
+  }
+  .slide.active { display: flex; }
+  .title-slide {
+    background: #1C1917;
+    color: #FAFAF9;
+    justify-content: center;
+    border-top: none;
+    padding: 56px 64px;
+  }
+  .accent-line { width: 72px; height: 4px; background: #1D4ED8; border-radius: 2px; margin-bottom: 20px; }
+  .title-slide h1 { font-size: 44px; font-weight: 600; line-height: 1.15; margin-bottom: 16px; color: #FAFAF9; }
+  .subtitle { font-size: 19px; color: #A8A29E; margin-bottom: 40px; max-width: 850px; }
+  .meta-banner {
+    background: #292524;
+    border: 1px solid rgba(250, 250, 249, 0.10);
+    border-radius: 12px;
+    padding: 16px 24px;
+    color: #E7E5E4;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .meta-banner strong { color: #93C5FD; font-weight: 600; }
+  .slide-head { margin-bottom: 16px; }
+  .tag-pill {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #1D4ED8;
+    margin-bottom: 4px;
+  }
+  .tag-pill.dark { color: #93C5FD; }
+  h2 { font-size: 24px; color: #1C1917; font-weight: 600; }
+  h3 { font-size: 15px; color: #1C1917; font-weight: 600; margin-bottom: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .kpi {
+    background: #FFFFFF;
+    border: 1px solid rgba(28, 25, 23, 0.10);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+  }
+  .k-lbl { font-size: 12px; font-weight: 500; color: #78716C; }
+  .k-val { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 4px 0; color: #1C1917; }
+  .k-val.blue { color: #1D4ED8; }
+  .k-val.green { color: #15803D; }
+  .k-val.sky { color: #0369A1; }
+  .k-val.amber { color: #B45309; }
+  .k-sub { font-size: 12px; color: #57534E; }
+  .card {
+    background: #FFFFFF;
+    border: 1px solid rgba(28, 25, 23, 0.10);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  .card.border-green, .card.border-amber, .card.border-sky { border-color: rgba(28, 25, 23, 0.10); }
+  .card ul { padding-left: 18px; color: #57534E; font-size: 14px; line-height: 1.55; }
+  .card li { margin-bottom: 6px; }
+  .card p { color: #57534E; font-size: 14px; line-height: 1.55; }
+  code { background: #F5F5F4; color: #1C1917; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+  .chart-wrap {
+    background: #FFFFFF;
+    border: 1px solid rgba(28, 25, 23, 0.10);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .chart-wrap img { max-width: 100%; max-height: 295px; object-fit: contain; }
+  .pipeline-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .pipe-step {
+    flex: 1;
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .pipe-step strong { display: block; color: #2563EB; margin-bottom: 4px; font-size: 14px; }
+  .pipe-arrow { font-size: 22px; color: #64748B; font-weight: bold; }
+  .demo-cta {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 10px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1E3A8A;
+  }
+  .btn-primary {
+    background: #2563EB;
+    color: #FFFFFF;
+    text-decoration: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .btn-primary:hover { background: #1D4ED8; }
+  .mt-12 { margin-top: 12px; }
+  .mt-16 { margin-top: 16px; }
+  .nav-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    background: rgba(255,255,255,0.94);
+    border-top: 1px solid #E2E8F0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    font-size: 13px;
+    color: #475569;
+  }
+  .nav-controls { display: flex; align-items: center; gap: 10px; }
+  .nav-btn {
+    background: #0F172A;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .nav-btn:disabled { background: #CBD5E1; color: #64748B; cursor: not-allowed; }
+</style>
+</head>
+<body>
+  <div class="deck-shell">
+    
+    <!-- Slide 1 -->
+    <section class="slide title-slide active">
+      <div class="accent-line"></div>
+      <div class="tag-pill dark">DEPI GRADUATION PROJECT</div>
+      <h1>Retail Demand &amp; Sales Intelligence</h1>
+      <p class="subtitle">End-to-End SQL Analytics, Machine Learning Forecasting &amp; Live Interactive Streamlit App</p>
+      <div class="meta-banner">
+        <div><strong>Track:</strong> Data Science &amp; Analytics</div>
+        <div><strong>Scope:</strong> Walmart M5 Top 105 Items &bull; 10 Stores &bull; 3 States (CA, TX, WI) &bull; 277 Weeks (2011–2016)</div>
+      </div>
+    </section>
+
+    <!-- Slide 2 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">01 &middot; PROBLEM &amp; ARCHITECTURE</span>
+        <h2>Business Questions &amp; End-to-End Pipeline</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card border-blue">
+          <h3>Core Business Questions</h3>
+          <ul>
+            <li>What drives revenue across categories, stores, states, and months?</li>
+            <li>Can ML predict next week's item-store sales better than "same as last week"?</li>
+            <li>How can store managers run live forecasts and price scenarios without code?</li>
+          </ul>
+        </div>
+        <div class="card border-green">
+          <h3>Key Engineering Choices</h3>
+          <ul>
+            <li>Relational SQLite database (<code>sales.db</code>) with foreign-key integrity.</li>
+            <li>Strict chronological split (no shuffling) to prevent future data leakage.</li>
+            <li>Benchmarked against 3 simple baseline rules before claiming ML value.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card border-sky mt-16">
+        <h3>End-to-End Pipeline</h3>
+        <div class="pipeline-row">
+          <div class="pipe-step"><strong>1. Clean CSVs</strong><span>277 full weeks<br>290,850 rows</span></div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step"><strong>2. SQLite DB</strong><span>4 normalized tables<br>with foreign keys</span></div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step"><strong>3. Lag Features &amp; ML</strong><span>Gradient Boosting<br>MAE 12.14</span></div>
+          <div class="pipe-arrow">&rarr;</div>
+          <div class="pipe-step"><strong>4. Live App</strong><span>4-tab Streamlit UI<br>+ HTML Dashboard</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 3 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">02 &middot; DATA &amp; SQL ENGINEERING</span>
+        <h2>Dataset Scope, Quality &amp; 4-Table SQLite Schema</h2>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><span class="k-lbl">Total Rows</span><span class="k-val blue">290,850</span><span class="k-sub">0 nulls, 0 duplicates</span></div>
+        <div class="kpi"><span class="k-lbl">Time Span</span><span class="k-val sky">277 Weeks</span><span class="k-sub">Jan 2011 – May 2016</span></div>
+        <div class="kpi"><span class="k-lbl">Product Scope</span><span class="k-val green">105 Items</span><span class="k-sub">Top 15 in 7 depts</span></div>
+        <div class="kpi"><span class="k-lbl">Footprint</span><span class="k-val amber">10 Stores</span><span class="k-sub">CA, TX, WI</span></div>
+      </div>
+      <div class="grid-2 mt-16">
+        <div class="card border-blue">
+          <h3>SQLite Schema (<code>sales.db</code>)</h3>
+          <ul>
+            <li><strong>stores:</strong> <code>store_id</code>, <code>state_id</code> (10 stores)</li>
+            <li><strong>items:</strong> <code>item_id</code>, <code>dept_id</code>, <code>cat_id</code> (105 items)</li>
+            <li><strong>weeks:</strong> <code>wm_yr_wk</code>, <code>week_start</code>, <code>event_days</code>, <code>snap_ca/tx/wi</code></li>
+            <li><strong>sales:</strong> <code>units_sold</code>, <code>sell_price</code>, <code>revenue</code> linked by FKs</li>
+          </ul>
+        </div>
+        <div class="card border-amber">
+          <h3>Data Quality &amp; Honesty</h3>
+          <ul>
+            <li>Removed partial first and last weeks (kept 7-day weeks only).</li>
+            <li>6.6% of rows (19,190) have no <code>sell_price</code> and 0 units sold — revenue kept NULL.</li>
+            <li>~17% of item-store-week rows are zero sales (intermittent demand).</li>
+            <li>Kaggle license is "Unknown" — used strictly for coursework.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 4 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">03 &middot; REVENUE DRIVERS</span>
+        <h2>Executive KPIs &amp; Category / Store Performance</h2>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><span class="k-lbl">Total Revenue</span><span class="k-val blue">$22.66M</span><span class="k-sub">277 full weeks</span></div>
+        <div class="kpi"><span class="k-lbl">Units Sold</span><span class="k-val green">13.97M</span><span class="k-sub">Total volume</span></div>
+        <div class="kpi"><span class="k-lbl">Avg Unit Price</span><span class="k-val sky">$1.62</span><span class="k-sub">Weighted average</span></div>
+        <div class="kpi"><span class="k-lbl">Avg Units / Week</span><span class="k-val amber">48.0</span><span class="k-sub">Per item-store-week</span></div>
+      </div>
+      <div class="chart-wrap mt-12">
+        <img src="presentation_assets/chart_category_store.png" alt="Category and Store Revenue">
+      </div>
+    </section>
+
+    <!-- Slide 5 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">04 &middot; PATTERNS &amp; CONCENTRATION</span>
+        <h2>Summer Peak Seasonality &amp; Top-10 Concentration</h2>
+      </div>
+      <div class="chart-wrap">
+        <img src="presentation_assets/chart_seasonality_top_items.png" alt="Seasonality and Top 5 Items">
+      </div>
+      <div class="grid-3 mt-12">
+        <div class="card border-green">
+          <h3>45% Concentration</h3>
+          <p>Top 10 items generate 45% of total revenue (led by <code>FOODS_3_586</code> at $1.48M).</p>
+        </div>
+        <div class="card border-blue">
+          <h3>Jun–Sep Peak</h3>
+          <p>Average demand climbs to 51–54 units/week (peaking in August at 53.8) vs 45 in Dec–Jan.</p>
+        </div>
+        <div class="card border-amber">
+          <h3>Discount Lift</h3>
+          <p>Weeks with &gt;2% price drop average 62.8 units vs 49.4 in normal weeks (observed correlation).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slide 6 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">05 &middot; FORECASTING DESIGN</span>
+        <h2>Leakage-Free Feature Engineering &amp; Chronological Split</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card border-blue">
+          <h3>Leakage-Free Lag Features</h3>
+          <ul>
+            <li>Date-aligned lags (<code>1, 2, 3, 4, 52</code> weeks) and 4-week rolling mean (<code>mean4</code>).</li>
+            <li>Calendar &amp; promo features: <code>week_of_year</code>, <code>month</code>, <code>event_days</code>, <code>snap_days</code>, planned <code>sell_price</code>.</li>
+            <li>Target week's actual sales never used as input.</li>
+          </ul>
+        </div>
+        <div class="card border-green">
+          <h3>Chronological Holdout Split</h3>
+          <ul>
+            <li><strong>Train:</strong> 172,099 rows (2012-01-28 to 2015-04-25)</li>
+            <li><strong>Test:</strong> 57,709 rows — full 52 weeks (2015-05-02 to 2016-05-14)</li>
+            <li>All 3 rules &amp; 3 ML models scored on identical test rows.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card border-amber mt-16">
+        <h3>Why Benchmark Against Simple Rules?</h3>
+        <p>R<sup>2</sup> looks high (~0.90) due to large volume differences across items and stores. Comparing MAE and RMSE against "Same as Last Week" and "4-Week Average" is the fair test of real predictive gain.</p>
+      </div>
+    </section>
+
+    <!-- Slide 7 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">06 &middot; MODEL EVALUATION</span>
+        <h2>Gradient Boosting Wins Across Every Category</h2>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><span class="k-lbl">Best Model</span><span class="k-val blue">Grad Boosting</span><span class="k-sub">HistGradientBoosting</span></div>
+        <div class="kpi"><span class="k-lbl">Test MAE</span><span class="k-val green">12.14</span><span class="k-sub">11.3% lower vs 13.69 rule</span></div>
+        <div class="kpi"><span class="k-lbl">Test RMSE</span><span class="k-val sky">23.21</span><span class="k-sub">12.2% lower vs 26.43 rule</span></div>
+        <div class="kpi"><span class="k-lbl">Test R2</span><span class="k-val amber">0.907</span><span class="k-sub">Avg test units: 49.0</span></div>
+      </div>
+      <div class="chart-wrap mt-12">
+        <img src="presentation_assets/chart_model_benchmark.png" alt="Model Benchmark">
+      </div>
+    </section>
+
+    <!-- Slide 8 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">07 &middot; HOLDOUT TRACKING</span>
+        <h2>52-Week Test Period: Actual vs Predicted Weekly Units</h2>
+      </div>
+      <div class="chart-wrap">
+        <img src="presentation_assets/chart_actual_vs_pred.png" alt="Actual vs Predicted">
+      </div>
+      <div class="card border-blue mt-12">
+        <h3>Honest Assessment</h3>
+        <p>The gain over "same as last week" is real and consistent across Foods, Household, and Hobbies, though ~12 units average error remains per item-store-week. Best used as a baseline replenishment guide with human review on volatile items.</p>
+      </div>
+    </section>
+
+    <!-- Slide 9 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">08 &middot; LIVE APPLICATION DEMO</span>
+        <h2>Interactive Streamlit App (Local &amp; Cloud-Ready)</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card border-blue">
+          <h3>Tab 1: Executive Dashboard</h3>
+          <p>5 live KPI cards, 6 interactive Plotly charts, sidebar filters (State, Store, Category, Dept, Date), and dynamic takeaway insights.</p>
+        </div>
+        <div class="card border-green">
+          <h3>Tab 2: Live Next-Week Forecast</h3>
+          <p>Auto-loads latest item-store history from <code>sales.db</code>, adjusts planned price/events/lags, and plots 16-week history + live forecast.</p>
+        </div>
+        <div class="card border-amber">
+          <h3>Tab 3: Price &amp; Promotion Simulator</h3>
+          <p>Sweeps -30% to +20% price changes through Gradient Boosting to visualize demand &amp; revenue curves with an honest non-causal note.</p>
+        </div>
+        <div class="card border-sky">
+          <h3>Tab 4: Model Evaluation</h3>
+          <p>Full 6-model benchmark, category MAE reduction, and 52-week holdout tracking — backed by a 409.7 KB artifact ready for Streamlit Cloud.</p>
+        </div>
+      </div>
+      <div class="demo-cta mt-16">
+        <span>Live Local Demo Running at <code>http://localhost:8501</code></span>
+        <a href="http://localhost:8501" target="_blank" class="btn-primary">Open Live Streamlit App &rarr;</a>
+      </div>
+    </section>
+
+    <!-- Slide 10 -->
+    <section class="slide">
+      <div class="slide-head">
+        <span class="tag-pill">09 &middot; ACTION PLAN &amp; LIMITATIONS</span>
+        <h2>Recommendations, Scope Limits &amp; Next Steps</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card border-green">
+          <h3>Actionable Recommendations</h3>
+          <ul>
+            <li><strong>Focus Inventory:</strong> Prioritize Foods and top stores (CA_3, CA_1, TX_2); track the top 10 items driving 45% of revenue.</li>
+            <li><strong>Summer Readiness:</strong> Increase safety stock ahead of June–September peak demand.</li>
+            <li><strong>Price + Stock Sync:</strong> Align inventory before planned price drops.</li>
+            <li><strong>Weekly Replenishment:</strong> Use Gradient Boosting as a baseline order quantity with human review on volatile SKUs.</li>
+          </ul>
+        </div>
+        <div class="card border-amber">
+          <h3>Honest Limitations &amp; Next Steps</h3>
+          <ul>
+            <li><strong>Item Scope:</strong> 105 top-selling items from 10 stores (Walmart M5); slow movers may differ.</li>
+            <li><strong>Single Split:</strong> One 52-week chronological holdout; rolling CV is the next upgrade.</li>
+            <li><strong>Default Tuning:</strong> Sensible parameters used without exhaustive grid search.</li>
+            <li><strong>Next Steps:</strong> Deploy to Streamlit Community Cloud and extend to long-tail SKUs.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+    
+    <div class="nav-bar">
+      <span>DEPI Graduation Project &mdash; Retail Demand &amp; Sales Intelligence</span>
+      <div class="nav-controls">
+        <button id="prevBtn" class="nav-btn" onclick="changeSlide(-1)">&larr; Prev</button>
+        <span id="slideCounter">1 / 10</span>
+        <button id="nextBtn" class="nav-btn" onclick="changeSlide(1)">Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      document.getElementById('slideCounter').textContent = `${idx + 1} / ${slides.length}`;
+      document.getElementById('prevBtn').disabled = idx === 0;
+      document.getElementById('nextBtn').disabled = idx === slides.length - 1;
+    }
+    function changeSlide(delta) {
+      const next = idx + delta;
+      if (next >= 0 && next < slides.length) {
+        idx = next;
+        render();
+      }
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') changeSlide(1);
+      if (e.key === 'ArrowLeft') changeSlide(-1);
+    });
+    render();
+  </script>
+</body>
+</html>

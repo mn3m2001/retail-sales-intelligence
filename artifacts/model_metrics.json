@@ -1,0 +1,74 @@
+{
+  "models": [
+    {
+      "model": "Rule: same as last week",
+      "type": "Baseline Rule",
+      "MAE": 13.69,
+      "RMSE": 26.43,
+      "R2": 0.88
+    },
+    {
+      "model": "Rule: same week last year",
+      "type": "Baseline Rule",
+      "MAE": 22.37,
+      "RMSE": 41.77,
+      "R2": 0.7
+    },
+    {
+      "model": "Rule: average of last 4 weeks",
+      "type": "Baseline Rule",
+      "MAE": 13.48,
+      "RMSE": 28.81,
+      "R2": 0.857
+    },
+    {
+      "model": "Linear Regression",
+      "type": "ML Model",
+      "MAE": 12.97,
+      "RMSE": 24.37,
+      "R2": 0.898
+    },
+    {
+      "model": "Random Forest",
+      "type": "ML Model",
+      "MAE": 12.12,
+      "RMSE": 23.5,
+      "R2": 0.905
+    },
+    {
+      "model": "Gradient Boosting",
+      "type": "ML Model",
+      "MAE": 12.14,
+      "RMSE": 23.21,
+      "R2": 0.907
+    }
+  ],
+  "category_mae": [
+    {
+      "cat_id": "FOODS",
+      "gb_abs_err": 17.07,
+      "rule_abs_err": 18.89
+    },
+    {
+      "cat_id": "HOBBIES",
+      "gb_abs_err": 7.59,
+      "rule_abs_err": 9.23
+    },
+    {
+      "cat_id": "HOUSEHOLD",
+      "gb_abs_err": 9.32,
+      "rule_abs_err": 10.34
+    }
+  ],
+  "metadata": {
+    "train_rows": 172099,
+    "test_rows": 57709,
+    "train_start": "2012-01-28",
+    "train_end": "2015-04-25",
+    "test_start": "2015-05-02",
+    "test_end": "2016-05-14",
+    "test_mean_units": 49.0,
+    "mae_improvement_pct": 11.3,
+    "rmse_improvement_pct": 12.2
+  }
+}
