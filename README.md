@@ -86,7 +86,6 @@ Retail operations teams often hold years of historical point-of-sale records wit
 | `analysis.ipynb` | Original end-to-end exploratory, SQL, and modeling notebook |
 | `dashboard.html` | Standalone static HTML dashboard |
 | `report.docx` | Full Arabic business and technical report |
-| `DEMO_GUIDE_AR.md` | Arabic live-demo script, deployment guide, and committee Q&A |
 | `Retail_Sales_Intelligence_Presentation.pptx` | 10-slide PowerPoint presentation with speaker notes |
 | `presentation.html` | 10-slide interactive browser presentation |
 | `presentation_assets/` | High-DPI charts embedded in the presentation |
