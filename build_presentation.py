@@ -596,11 +596,11 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
         "Tab 4: Model Evaluation & Deployment",
         [
             "Interactive 6-model benchmark, category MAE breakdown, and 52-week chart.",
-            "Lightweight 409.7 KB model artifact — runs locally via run_demo.bat (http://localhost:8501) or deploys free on Streamlit Community Cloud.",
+            "Lightweight 409.7 KB model artifact — live at https://retail-demand-sales-intelligence-platform.streamlit.app/ and locally via run_demo.bat.",
         ],
         accent=SKY,
     )
-    set_notes(s9, "Switch to the live Streamlit app at http://localhost:8501 and demonstrate Tabs 1, 2, 3, and 4 live in front of the committee.")
+    set_notes(s9, "Switch to the live Streamlit app at https://retail-demand-sales-intelligence-platform.streamlit.app/ and demonstrate Tabs 1, 2, 3, and 4 live in front of the committee.")
 
     # --- SLIDE 10: RECOMMENDATIONS & LIMITATIONS ---
     s10 = prs.slides.add_slide(blank_layout)
@@ -855,8 +855,8 @@ def build_html(metrics: dict) -> None:
         </div>
       </div>
       <div class="demo-cta mt-16">
-        <span>Live Local Demo Running at <code>http://localhost:8501</code></span>
-        <a href="http://localhost:8501" target="_blank" class="btn-primary">Open Live Streamlit App &rarr;</a>
+        <span>Live Demo: <code>https://retail-demand-sales-intelligence-platform.streamlit.app/</code></span>
+        <a href="https://retail-demand-sales-intelligence-platform.streamlit.app/" target="_blank" class="btn-primary">Open Live Streamlit App &rarr;</a>
       </div>
     </section>
 
