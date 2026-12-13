@@ -1,13 +1,14 @@
 """Train and evaluate the Retail Demand & Sales Intelligence forecasting models.
 
 Reproduces the exact feature engineering, train/test split, and models from
-analysis.ipynb and exports lightweight artifacts for app.py.
+NootBook.ipynb and exports lightweight artifacts for app.py.
 """
 
 from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import joblib
@@ -25,7 +26,7 @@ ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
 def load_base_dataframe(db_path: Path) -> pd.DataFrame:
     """Load the joined sales dataset from SQLite and add calendar columns."""
-    with sqlite3.connect(db_path) as con:
+    with closing(sqlite3.connect(db_path)) as con:
         df = pd.read_sql(
             """
             SELECT s.sale_id, w.week_start AS date, s.store_id, st.state_id,
@@ -61,6 +62,15 @@ def build_lag_features(df: pd.DataFrame) -> pd.DataFrame:
         df = df.merge(old, on=["store_id", "item_id", "date"], how="left")
     df["mean4"] = (df["lag1"] + df["lag2"] + df["lag3"] + df["lag4"]) / 4.0
     return df
+
+
+def attach_target_history(latest, history):
+    """Match target minus 52 weeks, i.e. last observation minus 51 weeks."""
+    keys = ["store_id", "item_id"]
+    prior = history[keys + ["date", "units_sold"]].copy()
+    prior["last_date"] = prior.pop("date") + pd.Timedelta(weeks=51)
+    prior.rename(columns={"units_sold": "next_lag52"}, inplace=True)
+    return latest.merge(prior, how="left", on=keys + ["last_date"], validate="one_to_one")
 
 
 def main() -> None:
@@ -159,7 +169,7 @@ def main() -> None:
     print(results_df.to_string(index=False))
 
     # Category-level error comparison: Gradient Boosting vs best baseline rule
-    best_rule_name = "Rule: same as last week"
+    best_rule_name = results_df.query("type == 'Baseline Rule'").sort_values("RMSE").iloc[0]["model"]
     cat_check = test[["cat_id"]].copy()
     cat_check["gb_abs_err"] = np.abs(predictions["Gradient Boosting"] - y_test.to_numpy())
     cat_check["rule_abs_err"] = np.abs(predictions[best_rule_name] - y_test.to_numpy())
@@ -190,6 +200,8 @@ def main() -> None:
         "metadata": {
             "train_rows": int(len(train)),
             "test_rows": int(len(test)),
+            "test_weeks": int(test.date.nunique()),
+            "baseline": best_rule_name,
             "train_start": str(train["date"].min().date()),
             "train_end": str(train["date"].max().date()),
             "test_start": str(test["date"].min().date()),
@@ -231,6 +243,7 @@ def main() -> None:
         ]
         .rename(columns={"date": "last_date", "units_sold": "last_units_sold"})
     )
+    latest_state = attach_target_history(latest_state, df)
     latest_state["last_date"] = latest_state["last_date"].dt.strftime("%Y-%m-%d")
     latest_state.to_csv(ARTIFACTS_DIR / "latest_item_store_state.csv", index=False)
 

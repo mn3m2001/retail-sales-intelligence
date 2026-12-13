@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import subprocess
+import os
+import json
+import shutil
+import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -11,13 +15,14 @@ from pptx.util import Inches
 
 
 BASE_DIR = Path(__file__).resolve().parent
-HTML_TMP = BASE_DIR / "_roadmap_infographic_tmp.html"
+HTML_TMP = BASE_DIR / "build" / "_roadmap_infographic_tmp.html"
 PNG_OUT = BASE_DIR / "images" / "DEPI_Project_Roadmap_Infographic.png"
-PPTX_OUT = BASE_DIR / "DEPI_Project_Roadmap_Slide.pptx"
-CHROME_EXE = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+PPTX_OUT = BASE_DIR / "build" / "DEPI_Project_Roadmap_Slide.pptx"
+CHROME_EXE = os.getenv("CHROME_EXE") or shutil.which("google-chrome") or shutil.which("chromium") or Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 
 
 def build_html() -> str:
+    metrics = json.loads((BASE_DIR / "artifacts/model_metrics.json").read_text())
     return """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -458,6 +463,11 @@ def build_html() -> str:
     font-size: 18px;
     font-weight: 800;
   }
+  .ai-card { position: relative; }
+  .ai-card:not(:last-child)::after { content: "↓"; position:absolute; left:48%; top:100%; color:#6D28D9; font-size:32px; }
+  .ai-card p, .ai-card h3 {font-size:20px}
+  .kw-list li {font-size:20px}
+  .a-sub, .tech-badge, .future-box li {font-size:18px}
 </style>
 </head>
 <body>
@@ -474,13 +484,13 @@ def build_html() -> str:
     </div>
     <div class="title-center">
       <h1>Retail Demand &amp; Sales Intelligence Platform</h1>
-      <p>End-to-end SQL analytics, leakage-free ML forecasting &amp; live Streamlit decision platform</p>
+      <p>Which products drive revenue, and how many units will each store sell next week?</p>
     </div>
     <div class="hero-kpis">
       <div class="hkpi"><div class="v">$22.66M</div><div class="l">Total Revenue</div></div>
       <div class="hkpi cyan"><div class="v">290,850</div><div class="l">Weekly Rows</div></div>
-      <div class="hkpi green"><div class="v">MAE 12.14</div><div class="l">-11.3% vs Rule</div></div>
-      <div class="hkpi purple"><div class="v">R2 0.907</div><div class="l">52-Wk Holdout</div></div>
+      <div class="hkpi green"><div class="v">MAE 12.14</div><div class="l">−11.3% vs last week</div></div>
+      <div class="hkpi purple"><div class="v">R² 0.907</div><div class="l">__WEEKS__-week test</div></div>
     </div>
   </header>
 
@@ -494,9 +504,9 @@ def build_html() -> str:
         <div><div class="step-num">01 · Problem</div><h2>Business Problem</h2></div>
       </div>
       <ul class="kw-list">
-        <li><span class="dot d-orange"></span><span><strong>Opaque Revenue Drivers:</strong> Unclear top items, stores &amp; seasonal peaks</span></li>
-        <li><span class="dot d-orange"></span><span><strong>Naive Replenishment:</strong> Reliance on "same as last week" heuristic</span></li>
-        <li><span class="dot d-orange"></span><span><strong>No Decision UI:</strong> Static notebooks unusable by store managers</span></li>
+        <li><span class="dot d-orange"></span><span><strong>Revenue:</strong> Which items and stores lead?</span></li>
+        <li><span class="dot d-orange"></span><span><strong>Ordering:</strong> Last week alone misses changes</span></li>
+        <li><span class="dot d-orange"></span><span><strong>Store managers:</strong> Need item-level forecasts</span></li>
       </ul>
     </div>
 
@@ -513,7 +523,7 @@ def build_html() -> str:
       </div>
       <ul class="kw-list">
         <li><span class="dot d-blue"></span><span><strong>Walmart M5 Scope:</strong> 105 top items, 10 stores, 3 states, 277 full weeks</span></li>
-        <li><span class="dot d-blue"></span><span><strong>Data Integrity:</strong> 6.6% unpriced zero-sale rows kept NULL (no fake prices)</span></li>
+        <li><span class="dot d-blue"></span><span><strong>Data Integrity:</strong> Missing prices kept null</span></li>
         <li><span class="dot d-blue"></span><span><strong>4-Table Schema:</strong> <code>stores</code>, <code>items</code>, <code>weeks</code>, <code>sales</code> linked via FKs</span></li>
       </ul>
     </div>
@@ -531,9 +541,9 @@ def build_html() -> str:
       </div>
       <ul class="kw-list">
         <li><span class="dot d-cyan"></span><span><strong>Executive Dashboard:</strong> 5 KPIs, 6 Plotly charts &amp; live filters</span></li>
-        <li><span class="dot d-cyan"></span><span><strong>Next-Week Forecast:</strong> Auto-shifted lags + 16-week live projection</span></li>
-        <li><span class="dot d-cyan"></span><span><strong>Price Simulator:</strong> -30% to +20% demand &amp; revenue sweep</span></li>
-        <li><span class="dot d-cyan"></span><span><strong>Model Benchmark:</strong> 6-model error &amp; 52-week tracking views</span></li>
+        <li><span class="dot d-cyan"></span><span><strong>Next-Week Forecast:</strong> 16 weeks of history, one week ahead</span></li>
+        <li><span class="dot d-cyan"></span><span><strong>Price Simulator:</strong> Price changes from −30% to +20%</span></li>
+        <li><span class="dot d-cyan"></span><span><strong>Model Benchmark:</strong> 3 rules, 3 models, __WEEKS__ test weeks</span></li>
       </ul>
     </div>
 
@@ -549,9 +559,9 @@ def build_html() -> str:
         <div><div class="step-num">04 · Delivery</div><h2>Cloud Deployment</h2></div>
       </div>
       <ul class="kw-list">
-        <li><span class="dot d-green"></span><span><strong>GitHub Team Repo:</strong> Full code, <code>sales.db</code> &amp; artifacts on <code>main</code></span></li>
-        <li><span class="dot d-green"></span><span><strong>Streamlit Cloud:</strong> Public live URL with zero login barrier</span></li>
-        <li><span class="dot d-green"></span><span><strong>Fast Runtime:</strong> 409.7 KB compressed model + cached queries</span></li>
+        <li><span class="dot d-green"></span><span><strong>GitHub Team Repo:</strong> Code, data and model</span></li>
+        <li><span class="dot d-green"></span><span><strong>Streamlit Cloud:</strong> Interactive web application</span></li>
+        <li><span class="dot d-green"></span><span><strong>Performance:</strong> Cached data and model</span></li>
       </ul>
     </div>
   </section>
@@ -576,11 +586,11 @@ def build_html() -> str:
         </div>
 
         <div class="arch-node ai-node">
-          <div><div class="a-title">3. Lag Feature Engine</div><div class="a-sub">Date-aligned lags (1–4, 52) &amp; mean4</div></div>
+          <div><div class="a-title">3. Lag Feature Engine</div><div class="a-sub">Lags 1–3 and 52, four-week mean</div></div>
         </div>
         <div class="arch-conn">&rarr;</div>
         <div class="arch-node ai-node">
-          <div><div class="a-title">4. HistGradientBoosting</div><div class="a-sub">Trained &amp; exported (409.7 KB joblib)</div></div>
+          <div><div class="a-title">4. HistGradientBoosting</div><div class="a-sub">Saved model (joblib)</div></div>
         </div>
 
         <div class="arch-node highlight">
@@ -603,16 +613,16 @@ def build_html() -> str:
       </div>
       <div class="ai-grid">
         <div class="ai-card">
-          <h3>Leakage-Free Time-Series Features</h3>
-          <p><code>pd.Timedelta(weeks=k)</code> lag alignment + planned price, month, event &amp; SNAP days; zero target leakage.</p>
+          <h3>1. Build weekly inputs</h3>
+          <p>Sales history, planned price, calendar and SNAP days</p>
         </div>
         <div class="ai-card">
-          <h3>6-Model Chronological Benchmark</h3>
-          <p>3 baseline rules vs Linear Regression, Random Forest &amp; Gradient Boosting on 57,709 holdout rows.</p>
+          <h3>2. Compare forecast errors</h3>
+          <p>57,709 test rows across __WEEKS__ weeks</p>
         </div>
         <div class="ai-card">
-          <h3>Verified Forecast Gain</h3>
-          <p>MAE <strong>12.14</strong> (-11.3%), RMSE <strong>23.21</strong> (-12.2%), R2 <strong>0.907</strong>; error reduced across Foods, Household &amp; Hobbies.</p>
+          <h3>3. Gradient Boosting vs last week</h3>
+          <p>MAE 12.14 (−11.3%) · RMSE 23.21 (−12.2%) · R² 0.907</p>
         </div>
       </div>
     </div>
@@ -682,7 +692,7 @@ def build_html() -> str:
         <div class="outcome-pill"><span class="chk">&#10004;</span> Trained AI Model</div>
         <div class="outcome-pill"><span class="chk">&#10004;</span> Interactive Dashboard</div>
         <div class="outcome-pill"><span class="chk">&#10004;</span> GitHub Source Code</div>
-        <div class="outcome-pill"><span class="chk">&#10004;</span> Slides &amp; Study Guide</div>
+        <div class="outcome-pill"><span class="chk">&#10004;</span> Slides &amp; Report</div>
       </div>
     </div>
   </section>
@@ -690,11 +700,12 @@ def build_html() -> str:
 </div>
 </body>
 </html>
-"""
+""".replace("__WEEKS__", str(metrics["metadata"]["test_weeks"]))
 
 
 def main() -> None:
     PNG_OUT.parent.mkdir(parents=True, exist_ok=True)
+    PPTX_OUT.parent.mkdir(exist_ok=True)
     HTML_TMP.write_text(build_html(), encoding="utf-8")
     cmd = [
         str(CHROME_EXE),
@@ -706,7 +717,9 @@ def main() -> None:
         f"--screenshot={PNG_OUT}",
         HTML_TMP.resolve().as_uri(),
     ]
-    subprocess.run(cmd, check=True)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        cmd.insert(1, f"--user-data-dir={profile}")
+        subprocess.run(cmd, check=True)
     if HTML_TMP.exists():
         HTML_TMP.unlink()
 

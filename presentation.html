@@ -306,13 +306,13 @@
     <section class="slide">
       <div class="slide-head">
         <span class="tag-pill">05 &middot; FORECASTING DESIGN</span>
-        <h2>Leakage-Free Feature Engineering &amp; Chronological Split</h2>
+        <h2>Feature Engineering &amp; Chronological Split</h2>
       </div>
       <div class="grid-2">
         <div class="card border-blue">
-          <h3>Leakage-Free Lag Features</h3>
+          <h3>Date-Aligned Lag Features</h3>
           <ul>
-            <li>Date-aligned lags (<code>1, 2, 3, 4, 52</code> weeks) and 4-week rolling mean (<code>mean4</code>).</li>
+            <li>Date-aligned lags (<code>1, 2, 3, 52</code> weeks) and 4-week rolling mean (<code>mean4</code>).</li>
             <li>Calendar &amp; promo features: <code>week_of_year</code>, <code>month</code>, <code>event_days</code>, <code>snap_days</code>, planned <code>sell_price</code>.</li>
             <li>Target week's actual sales never used as input.</li>
           </ul>
@@ -321,7 +321,7 @@
           <h3>Chronological Holdout Split</h3>
           <ul>
             <li><strong>Train:</strong> 172,099 rows (2012-01-28 to 2015-04-25)</li>
-            <li><strong>Test:</strong> 57,709 rows — full 52 weeks (2015-05-02 to 2016-05-14)</li>
+            <li><strong>Test:</strong> 57,709 rows — 55 weeks (2015-05-02 to 2016-05-14)</li>
             <li>All 3 rules &amp; 3 ML models scored on identical test rows.</li>
           </ul>
         </div>
@@ -353,7 +353,7 @@
     <section class="slide">
       <div class="slide-head">
         <span class="tag-pill">07 &middot; HOLDOUT TRACKING</span>
-        <h2>52-Week Test Period: Actual vs Predicted Weekly Units</h2>
+        <h2>55-Week Test Period: Actual vs Predicted Weekly Units</h2>
       </div>
       <div class="chart-wrap">
         <img src="presentation_assets/chart_actual_vs_pred.png" alt="Actual vs Predicted">
@@ -385,7 +385,7 @@
         </div>
         <div class="card border-sky">
           <h3>Tab 4: Model Evaluation</h3>
-          <p>Full 6-model benchmark, category MAE reduction, and 52-week holdout tracking — backed by a 409.7 KB artifact ready for Streamlit Cloud.</p>
+          <p>Full 6-model benchmark, category MAE reduction, and 55-week holdout tracking — backed by a 409.7 KB artifact ready for Streamlit Cloud.</p>
         </div>
       </div>
       <div class="demo-cta mt-16">
@@ -414,7 +414,7 @@
           <h3>Honest Limitations &amp; Next Steps</h3>
           <ul>
             <li><strong>Item Scope:</strong> 105 top-selling items from 10 stores (Walmart M5); slow movers may differ.</li>
-            <li><strong>Single Split:</strong> One 52-week chronological holdout; rolling CV is the next upgrade.</li>
+            <li><strong>Single Split:</strong> One 55-week chronological holdout; rolling CV is the next upgrade.</li>
             <li><strong>Default Tuning:</strong> Sensible parameters used without exhaustive grid search.</li>
             <li><strong>Next Steps:</strong> Deploy to Streamlit Community Cloud and extend to long-tail SKUs.</li>
           </ul>

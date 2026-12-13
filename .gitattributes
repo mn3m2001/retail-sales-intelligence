@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep the published submission files byte-identical across platforms.
+DEPI-Submission/**/*.pdf binary
+DEPI-Submission/DEPI-Submission-Links.txt -text whitespace=cr-at-eol

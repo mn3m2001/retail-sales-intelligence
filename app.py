@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import joblib
@@ -86,7 +87,7 @@ MONTH_NAMES = {
 
 @st.cache_data(show_spinner="Loading retail sales database...")
 def load_sales_data() -> pd.DataFrame:
-    with sqlite3.connect(DB_PATH) as con:
+    with closing(sqlite3.connect(DB_PATH)) as con:
         df = pd.read_sql(
             """
             SELECT w.week_start AS date, s.store_id, st.state_id,
@@ -114,6 +115,14 @@ def load_sales_data() -> pd.DataFrame:
 def load_artifacts_data() -> tuple[dict, pd.DataFrame, pd.DataFrame]:
     metrics = json.loads((ARTIFACTS_DIR / "model_metrics.json").read_text(encoding="utf-8"))
     latest_state = pd.read_csv(ARTIFACTS_DIR / "latest_item_store_state.csv")
+    with closing(sqlite3.connect(DB_PATH)) as con:
+        calendar = pd.read_sql("SELECT week_start, event_days, snap_ca, snap_tx, snap_wi FROM weeks",
+                               con, index_col="week_start")
+    dates = (pd.to_datetime(latest_state["last_date"]) + pd.Timedelta(weeks=1)).dt.strftime("%Y-%m-%d")
+    target = calendar.reindex(dates).reset_index(drop=True)
+    latest_state["target_events"] = target["event_days"]
+    latest_state["target_snap"] = [target.at[i, "snap_" + state.lower()]
+                                   for i, state in enumerate(latest_state["state_id"])]
     weekly_eval = pd.read_csv(ARTIFACTS_DIR / "test_weekly_actual_vs_pred.csv", parse_dates=["date"])
     return metrics, latest_state, weekly_eval
 
@@ -149,6 +158,12 @@ def render_kpi(label: str, value: str, sub: str = "") -> None:
 def main() -> None:
     df = load_sales_data()
     metrics, latest_state, weekly_eval = load_artifacts_data()
+    missing = latest_state[["next_lag52", "target_events", "target_snap"]].isna().any(axis=1)
+    if missing.any():
+        st.warning(f"{missing.sum()} forecasts unavailable: missing prior-year sales or target calendar.")
+        latest_state = latest_state.loc[~missing]
+    if latest_state.empty:
+        st.stop()
     bundle = load_model_bundle()
 
     # Header
@@ -182,7 +197,7 @@ def main() -> None:
         st.write(
             "- **Database:** `sales.db` (SQLite, 4 tables)\n"
             "- **Best Model:** `HistGradientBoostingRegressor`\n"
-            f"- **Test MAE:** `{metrics['metadata']['mae_improvement_pct']}%` lower than last-week rule"
+            f"- **Test MAE:** `{metrics['metadata']['mae_improvement_pct']}%` lower than {metrics['metadata']['baseline']}"
         )
 
     start_d, end_d = (date_range if isinstance(date_range, tuple) and len(date_range) == 2 else (min_d, max_d))
@@ -252,7 +267,7 @@ def main() -> None:
                     color_discrete_sequence=["#2563EB"],
                 )
                 fig_rev.update_layout(margin=dict(l=10, r=10, t=45, b=10), height=340)
-                st.plotly_chart(fig_rev, use_container_width=True)
+                st.plotly_chart(fig_rev, width="stretch")
 
             with col_b:
                 monthly_pat = fdf.groupby("month", as_index=False)["units_sold"].mean()
@@ -266,7 +281,7 @@ def main() -> None:
                     color_discrete_sequence=["#0EA5E9"],
                 )
                 fig_mon.update_layout(margin=dict(l=10, r=10, t=45, b=10), height=340)
-                st.plotly_chart(fig_mon, use_container_width=True)
+                st.plotly_chart(fig_mon, width="stretch")
 
             col_c, col_d = st.columns((1, 1.5))
             with col_c:
@@ -280,7 +295,7 @@ def main() -> None:
                     color_discrete_sequence=["#2563EB", "#10B981", "#F59E0B"],
                 )
                 fig_cat.update_layout(margin=dict(l=10, r=10, t=45, b=10), height=340)
-                st.plotly_chart(fig_cat, use_container_width=True)
+                st.plotly_chart(fig_cat, width="stretch")
 
             with col_d:
                 store_rev = (
@@ -297,7 +312,7 @@ def main() -> None:
                     labels={"store_id": "Store", "revenue": "Revenue ($)", "state_id": "State"},
                 )
                 fig_store.update_layout(margin=dict(l=10, r=10, t=45, b=10), height=340)
-                st.plotly_chart(fig_store, use_container_width=True)
+                st.plotly_chart(fig_store, width="stretch")
 
             col_e, col_f = st.columns(2)
             item_rev = fdf.groupby("item_id", as_index=False)["revenue"].sum()
@@ -313,7 +328,7 @@ def main() -> None:
                     color_discrete_sequence=["#16A34A"],
                 )
                 fig_top.update_layout(margin=dict(l=10, r=10, t=45, b=10), height=340)
-                st.plotly_chart(fig_top, use_container_width=True)
+                st.plotly_chart(fig_top, width="stretch")
 
             with col_f:
                 bot10 = item_rev.sort_values("revenue", ascending=True).head(10).sort_values("revenue", ascending=False)
@@ -327,7 +342,7 @@ def main() -> None:
                     color_discrete_sequence=["#EF4444"],
                 )
                 fig_bot.update_layout(margin=dict(l=10, r=10, t=45, b=10), height=340)
-                st.plotly_chart(fig_bot, use_container_width=True)
+                st.plotly_chart(fig_bot, width="stretch")
 
     # ------------------------------------------------------------------
     # TAB 2: LIVE NEXT-WEEK FORECAST
@@ -343,7 +358,7 @@ def main() -> None:
         with sel_col1:
             fc_store = st.selectbox("Store", sorted(latest_state["store_id"].unique()), key="fc_store")
         with sel_col2:
-            fc_cat = st.selectbox("Category", sorted(latest_state["cat_id"].unique()), key="fc_cat")
+            fc_cat = st.selectbox("Category", sorted(latest_state.loc[latest_state.store_id == fc_store, "cat_id"].unique()), key="fc_cat")
         with sel_col3:
             cat_items = sorted(
                 latest_state[
@@ -363,7 +378,7 @@ def main() -> None:
         default_lag2 = float(pair_row["lag1"])
         default_lag3 = float(pair_row["lag2"])
         default_lag4 = float(pair_row["lag3"])
-        default_lag52 = float(pair_row["lag52"])
+        default_lag52 = float(pair_row["next_lag52"])
 
         p_col1, p_col2, p_col3, p_col4, p_col5 = st.columns(5)
         with p_col1:
@@ -374,26 +389,14 @@ def main() -> None:
                 value=float(round(pair_row["sell_price"], 2)),
                 step=0.05,
             )
-        with p_col2:
-            target_month = st.number_input(
-                "Target Month",
-                min_value=1,
-                max_value=12,
-                value=int(next_week_date.month),
-                step=1,
-            )
-        with p_col3:
-            target_week = st.number_input(
-                "Week of Year",
-                min_value=1,
-                max_value=53,
-                value=int(next_week_date.isocalendar().week),
-                step=1,
-            )
+        target_month = next_week_date.month
+        target_week = next_week_date.isocalendar().week
+        p_col2.metric("Target Month", target_month)
+        p_col3.metric("Week of Year", target_week)
         with p_col4:
-            event_days = st.slider("Event Days (0–7)", 0, 7, int(pair_row["event_days"]), key="fc_event")
+            event_days = st.slider("Event Days (0–7)", 0, 7, int(pair_row["target_events"]), key=f"fc_event_{fc_store}_{fc_item}")
         with p_col5:
-            snap_days = st.slider("SNAP Days (0–7)", 0, 7, int(pair_row["snap_days"]), key="fc_snap")
+            snap_days = st.slider("SNAP Days (0–7)", 0, 7, int(pair_row["target_snap"]), key=f"fc_snap_{fc_store}_{fc_item}")
 
         with st.expander("Override Historical Lag Inputs (Optional)"):
             lc1, lc2, lc3, lc4, lc5 = st.columns(5)
@@ -481,7 +484,7 @@ def main() -> None:
             height=380,
             margin=dict(l=10, r=10, t=50, b=10),
         )
-        st.plotly_chart(fig_fc, use_container_width=True)
+        st.plotly_chart(fig_fc, width="stretch")
 
     # ------------------------------------------------------------------
     # TAB 3: PRICE & PROMOTION SIMULATOR
@@ -501,12 +504,13 @@ def main() -> None:
             sim_item = st.selectbox("Item ID", sim_items, key="sim_item")
         with s3:
             price_pct = st.slider("Simulated Price Change (%)", -30, 20, 0, step=5)
-        with s4:
-            sim_event = st.slider("Event Days", 0, 7, 0, key="sim_event")
+
 
         sim_row = latest_state[
             (latest_state["store_id"] == sim_store) & (latest_state["item_id"] == sim_item)
         ].iloc[0]
+        with s4:
+            sim_event = st.slider("Event Days", 0, 7, int(sim_row["target_events"]), key=f"sim_event_{sim_store}_{sim_item}")
         base_price = float(sim_row["sell_price"])
         sim_next_date = pd.to_datetime(sim_row["last_date"]) + pd.Timedelta(weeks=1)
         sim_mean4 = (
@@ -529,12 +533,12 @@ def main() -> None:
                 "week_of_year": int(sim_next_date.isocalendar().week),
                 "month": int(sim_next_date.month),
                 "event_days": int(sim_event),
-                "snap_days": int(sim_row["snap_days"]),
+                "snap_days": int(sim_row["target_snap"]),
                 "sell_price": p,
                 "lag1": float(sim_row["last_units_sold"]),
                 "lag2": float(sim_row["lag1"]),
                 "lag3": float(sim_row["lag2"]),
-                "lag52": float(sim_row["lag52"]),
+                "lag52": float(sim_row["next_lag52"]),
                 "mean4": sim_mean4,
             }
             u = predict_single_row(bundle, payload)
@@ -582,7 +586,7 @@ def main() -> None:
             )
             fig_u.add_vline(x=float(selected_pt["Price ($)"]), line_dash="dash", line_color="#16A34A")
             fig_u.update_layout(height=350, margin=dict(l=10, r=10, t=45, b=10))
-            st.plotly_chart(fig_u, use_container_width=True)
+            st.plotly_chart(fig_u, width="stretch")
 
         with ch2:
             fig_r = px.line(
@@ -595,7 +599,7 @@ def main() -> None:
             )
             fig_r.add_vline(x=float(selected_pt["Price ($)"]), line_dash="dash", line_color="#16A34A")
             fig_r.update_layout(height=350, margin=dict(l=10, r=10, t=45, b=10))
-            st.plotly_chart(fig_r, use_container_width=True)
+            st.plotly_chart(fig_r, width="stretch")
 
         st.markdown(
             '<div class="warn-box"><b>Honest Interpretation Note:</b> This simulator reflects '
@@ -612,7 +616,7 @@ def main() -> None:
         meta = metrics["metadata"]
         st.write(
             f"All models and baseline rules were evaluated on the exact same holdout period: "
-            f"**{meta['test_rows']:,} rows** across 52 weeks (`{meta['test_start']}` to `{meta['test_end']}`), "
+            f"**{meta['test_rows']:,} rows** across {meta['test_weeks']} weeks (`{meta['test_start']}` to `{meta['test_end']}`), "
             f"after training on **{meta['train_rows']:,} rows** (`{meta['train_start']}` to `{meta['train_end']}`)."
         )
 
@@ -623,14 +627,14 @@ def main() -> None:
         with m1:
             render_kpi("Best Model", "Gradient Boosting", "Lowest RMSE on test set")
         with m2:
-            render_kpi("Test MAE", f"{gb_metrics['MAE']:.2f}", f"{meta['mae_improvement_pct']}% lower than best rule")
+            render_kpi("Test MAE", f"{gb_metrics['MAE']:.2f}", f"{meta['mae_improvement_pct']}% lower than {meta['baseline']}")
         with m3:
-            render_kpi("Test RMSE", f"{gb_metrics['RMSE']:.2f}", f"{meta['rmse_improvement_pct']}% lower than best rule")
+            render_kpi("Test RMSE", f"{gb_metrics['RMSE']:.2f}", f"{meta['rmse_improvement_pct']}% lower than {meta['baseline']}")
         with m4:
             render_kpi("Test R2", f"{gb_metrics['R2']:.3f}", f"Avg test units: {meta['test_mean_units']}")
 
         st.markdown("#### Benchmark Table (3 Baseline Rules vs 3 ML Models)")
-        st.dataframe(models_df, use_container_width=True, hide_index=True)
+        st.dataframe(models_df, width="stretch", hide_index=True)
 
         ev1, ev2 = st.columns(2)
         with ev1:
@@ -645,11 +649,11 @@ def main() -> None:
                 color_discrete_sequence=["#2563EB", "#94A3B8"],
             )
             fig_err.update_layout(height=360, margin=dict(l=10, r=10, t=45, b=10), xaxis_title="")
-            st.plotly_chart(fig_err, use_container_width=True)
+            st.plotly_chart(fig_err, width="stretch")
 
         with ev2:
             cat_df = pd.DataFrame(metrics["category_mae"]).rename(
-                columns={"gb_abs_err": "Gradient Boosting MAE", "rule_abs_err": "Last-Week Rule MAE"}
+                columns={"gb_abs_err": "Gradient Boosting MAE", "rule_abs_err": meta["baseline"] + " MAE"}
             )
             cat_melt = cat_df.melt(id_vars="cat_id", var_name="Method", value_name="MAE")
             fig_cat_err = px.bar(
@@ -663,9 +667,9 @@ def main() -> None:
                 color_discrete_sequence=["#16A34A", "#F59E0B"],
             )
             fig_cat_err.update_layout(height=360, margin=dict(l=10, r=10, t=45, b=10))
-            st.plotly_chart(fig_cat_err, use_container_width=True)
+            st.plotly_chart(fig_cat_err, width="stretch")
 
-        st.markdown("#### 52-Week Test Period: Actual vs Predicted Weekly Units")
+        st.markdown(f"#### {meta['test_weeks']}-Week Test Period: Actual vs Predicted Weekly Units")
         flt1, flt2 = st.columns(2)
         eval_state = flt1.selectbox("Filter State", ["All"] + sorted(weekly_eval["state_id"].unique()))
         eval_cat = flt2.selectbox("Filter Category", ["All"] + sorted(weekly_eval["cat_id"].unique()))
@@ -680,20 +684,20 @@ def main() -> None:
         fig_ts = go.Figure()
         fig_ts.add_trace(go.Scatter(x=we_agg["date"], y=we_agg["units_sold"], name="Actual Units", line=dict(color="#0F172A", width=2.5)))
         fig_ts.add_trace(go.Scatter(x=we_agg["date"], y=we_agg["predicted_gb"], name="Gradient Boosting", line=dict(color="#2563EB", width=2.2)))
-        fig_ts.add_trace(go.Scatter(x=we_agg["date"], y=we_agg["predicted_rule"], name="Rule: Same as Last Week", line=dict(color="#94A3B8", width=1.8, dash="dot")))
+        fig_ts.add_trace(go.Scatter(x=we_agg["date"], y=we_agg["predicted_rule"], name=meta["baseline"], line=dict(color="#94A3B8", width=1.8, dash="dot")))
         fig_ts.update_layout(
             xaxis_title="Test Week",
             yaxis_title="Total Weekly Units",
             height=380,
             margin=dict(l=10, r=10, t=20, b=10),
         )
-        st.plotly_chart(fig_ts, use_container_width=True)
+        st.plotly_chart(fig_ts, width="stretch")
 
         st.markdown(
             '<div class="warn-box"><b>Scope & Limitations:</b> '
             'The dataset covers 105 top-selling items across 10 stores from one retailer (Walmart M5), '
-            'evaluated on a single 52-week chronological holdout split without exhaustive hyperparameter tuning. '
-            f'While Gradient Boosting improves MAE by {meta["mae_improvement_pct"]}% and RMSE by {meta["rmse_improvement_pct"]}% over the last-week baseline, '
+            f'evaluated on a single {meta["test_weeks"]}-week chronological holdout split without exhaustive hyperparameter tuning. '
+            f'While Gradient Boosting improves MAE by {meta["mae_improvement_pct"]}% and RMSE by {meta["rmse_improvement_pct"]}% over {meta["baseline"]}, '
             'an average error of ~12 units per item-store-week remains, so human review is recommended for volatile items.</div>',
             unsafe_allow_html=True,
         )

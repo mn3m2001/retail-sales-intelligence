@@ -1,0 +1,17 @@
+DEPI | AI & Data Science
+Retail Demand & Sales Intelligence Platform
+
+1. Documentation link
+Project planning, stakeholder analysis, database design and UI/UX design.
+11-page PDF and editable Word document
+https://drive.google.com/drive/folders/1UUFYRGAB7KPtVEDVVTG3Z0K26vNotDjS
+
+2. GitHub link
+Source code, input data, SQLite database, model files and run instructions.
+Team repository on GitHub
+https://github.com/ENG-AhmedFayez/Retail-Demand-Sales-Intelligence-Platform
+
+3. Presentation link
+Project presentation and practical video demonstration.
+13-slide PDF and a captioned video (1 min 42 sec)
+https://drive.google.com/drive/folders/1hyU1SS4mkOwmCgMd-X2xP1nGboAdBU7l

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import matplotlib
@@ -22,7 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "sales.db"
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
 ASSETS_DIR = BASE_DIR / "presentation_assets"
-PPTX_PATH = BASE_DIR / "Retail_Sales_Intelligence_Presentation.pptx"
+PPTX_PATH = BASE_DIR / "build" / "Retail_Sales_Intelligence_Presentation.pptx"
 HTML_PATH = BASE_DIR / "presentation.html"
 
 # Executive palette
@@ -39,7 +40,7 @@ WHITE = RGBColor(255, 255, 255)
 
 
 def load_data() -> tuple[pd.DataFrame, dict, pd.DataFrame]:
-    with sqlite3.connect(DB_PATH) as con:
+    with closing(sqlite3.connect(DB_PATH)) as con:
         df = pd.read_sql(
             """
             SELECT w.week_start AS date, s.store_id, st.state_id,
@@ -60,6 +61,7 @@ def load_data() -> tuple[pd.DataFrame, dict, pd.DataFrame]:
 
 
 def generate_charts(df: pd.DataFrame, metrics: dict, weekly_eval: pd.DataFrame) -> dict[str, Path]:
+    meta = metrics["metadata"]
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update(
         {
@@ -185,13 +187,13 @@ def generate_charts(df: pd.DataFrame, metrics: dict, weekly_eval: pd.DataFrame) 
     plt.close(fig)
     paths["benchmark"] = p3
 
-    # 4. 52-Week Holdout Actual vs Predicted
+    # 4. Week Holdout Actual vs Predicted
     we_agg = weekly_eval.groupby("date", as_index=False)[["units_sold", "predicted_gb", "predicted_rule"]].sum()
     fig, ax = plt.subplots(figsize=(11.5, 4.1), dpi=220)
     ax.plot(we_agg["date"], we_agg["units_sold"] / 1000, label="Actual Weekly Units", color="#0F172A", linewidth=2.3)
     ax.plot(we_agg["date"], we_agg["predicted_gb"] / 1000, label="Gradient Boosting Forecast", color="#2563EB", linewidth=2.0)
     ax.plot(we_agg["date"], we_agg["predicted_rule"] / 1000, label="Baseline: Same as Last Week", color="#94A3B8", linewidth=1.6, linestyle="--")
-    ax.set_title("52-Week Holdout Test Period: Actual vs Predicted Total Weekly Units (Thousands)", fontweight="bold", pad=10)
+    ax.set_title(f"{meta['test_weeks']}-Week Holdout Test Period: Actual vs Predicted Total Weekly Units (Thousands)", fontweight="bold", pad=10)
     ax.set_ylabel("Units Sold (Thousands)")
     ax.grid(True, linestyle="--", alpha=0.35)
     ax.spines[["top", "right"]].set_visible(False)
@@ -403,7 +405,7 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
         [
             "1. Ingestion & Cleaning: 3 Walmart M5 CSVs -> removed partial first/last weeks -> 277 full weeks (290,850 rows).",
             "2. Relational Storage: Normalized into 4 SQLite tables (stores, items, weeks, sales) with foreign keys.",
-            "3. Feature Engineering & ML: Date-aligned lags (1, 2, 3, 4, 52 weeks) -> trained Linear Regression, Random Forest, Gradient Boosting.",
+            "3. Feature Engineering & ML: Date-aligned lags (1, 2, 3, 52 weeks) -> trained Linear Regression, Random Forest, Gradient Boosting.",
             "4. Delivery: Exported trained model (409.7 KB) into a 4-tab Streamlit App + HTML Dashboard + Business Report.",
         ],
         accent=SKY,
@@ -491,13 +493,13 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
     s6 = prs.slides.add_slide(blank_layout)
     s6.background.fill.solid()
     s6.background.fill.fore_color.rgb = LIGHT_BG
-    add_header(s6, "05 · Forecasting Design", "Leakage-Free Feature Engineering & Chronological Split", 6)
+    add_header(s6, "05 · Forecasting Design", "Feature Engineering & Chronological Split", 6)
 
     add_card(
         s6, 0.65, 1.35, 5.85, 3.3,
-        "Leakage-Free Lag Features",
+        "Date-Aligned Lag Features",
         [
-            "Lags (1, 2, 3, 4, and 52 weeks) + 4-week rolling mean (mean4) matched by exact calendar date, not row index.",
+            "Lags (1, 2, 3, and 52 weeks) + 4-week rolling mean (mean4) matched by exact calendar date, not row index.",
             "Calendar & promo inputs: week_of_year, month, event_days, snap_days, and planned sell_price.",
             "Target week's actual sales are strictly excluded from all features.",
         ],
@@ -508,7 +510,7 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
         "Chronological Train / Test Split",
         [
             f"Training set: {meta['train_rows']:,} rows ({meta['train_start']} to {meta['train_end']}).",
-            f"Holdout test set: {meta['test_rows']:,} rows — full 52 weeks ({meta['test_start']} to {meta['test_end']}).",
+            f"Holdout test set: {meta['test_rows']:,} rows — {meta['test_weeks']} weeks ({meta['test_start']} to {meta['test_end']}).",
             "All 3 baseline rules and 3 ML models evaluated on the exact same 57,709 test rows.",
         ],
         accent=EMERALD,
@@ -537,11 +539,11 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
     s7.shapes.add_picture(str(chart_paths["benchmark"]), Inches(0.65), Inches(2.68), width=Inches(12.0))
     set_notes(s7, "Show that Gradient Boosting beats the best simple rule by 11.3% in MAE and 12.2% in RMSE, and improves error across FOODS, HOUSEHOLD, and HOBBIES.")
 
-    # --- SLIDE 8: 52-WEEK HOLDOUT ---
+    # --- SLIDE 8: WEEK HOLDOUT ---
     s8 = prs.slides.add_slide(blank_layout)
     s8.background.fill.solid()
     s8.background.fill.fore_color.rgb = LIGHT_BG
-    add_header(s8, "07 · Holdout Tracking", "52-Week Test Period: Actual vs Predicted Weekly Demand", 8)
+    add_header(s8, "07 · Holdout Tracking", f"{meta['test_weeks']}-Week Test Period: Actual vs Predicted Weekly Demand", 8)
 
     s8.shapes.add_picture(str(chart_paths["actual_vs_pred"]), Inches(0.65), Inches(1.30), width=Inches(12.0))
 
@@ -553,7 +555,7 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
         ],
         accent=BLUE,
     )
-    set_notes(s8, "Walk through the 52-week holdout tracking chart and give an honest, senior-level assessment of the ~12-unit average error.")
+    set_notes(s8, f"Walk through the {meta['test_weeks']}-week holdout tracking chart and give an honest, senior-level assessment of the ~12-unit average error.")
 
     # --- SLIDE 9: LIVE STREAMLIT APP ---
     s9 = prs.slides.add_slide(blank_layout)
@@ -577,7 +579,7 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
         [
             "Auto-loads latest real history from sales.db for any Store + Item.",
             "Adjust Planned Price, Month, Event Days, SNAP Days, or lag overrides.",
-            "Outputs predicted units, revenue, and 16-week + forecast chart.",
+            "Outputs predicted units, revenue, and 16-week history + one-week forecast chart.",
         ],
         accent=EMERALD,
     )
@@ -595,7 +597,7 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
         s9, 6.80, 4.15, 5.85, 2.55,
         "Tab 4: Model Evaluation & Deployment",
         [
-            "Interactive 6-model benchmark, category MAE breakdown, and 52-week chart.",
+            f"Interactive 6-model benchmark, category MAE breakdown, and {meta['test_weeks']}-week chart.",
             "Lightweight 409.7 KB model artifact — live at https://retail-demand-sales-intelligence-platform.streamlit.app/ and locally via run_demo.bat.",
         ],
         accent=SKY,
@@ -624,7 +626,7 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
         "Honest Limitations & Future Work",
         [
             "Item Scope: Covers 105 top-selling items across 10 stores from one retailer; slow-moving items may behave differently.",
-            "Single Holdout Split: Evaluated on one 52-week test window; rolling cross-validation would strengthen confidence.",
+            f"Single Holdout Split: Evaluated on one {meta['test_weeks']}-week test window; rolling cross-validation would strengthen confidence.",
             "Untuned Hyperparameters: Models used clean sensible defaults without exhaustive grid search.",
             "Future Work: Expand to long-tail SKUs, add rolling time-series CV, and connect automated weekly restock alerts.",
         ],
@@ -632,6 +634,7 @@ def build_pptx(chart_paths: dict[str, Path], metrics: dict) -> None:
     )
     set_notes(s10, "Summarize actionable recommendations, state limitations transparently, and invite questions from the committee.")
 
+    PPTX_PATH.parent.mkdir(exist_ok=True)
     prs.save(PPTX_PATH)
     print(f"Saved PPTX: {PPTX_PATH} ({len(prs.slides)} slides, {PPTX_PATH.stat().st_size / 1024:.1f} KB)")
 
@@ -772,13 +775,13 @@ def build_html(metrics: dict) -> None:
     <section class="slide">
       <div class="slide-head">
         <span class="tag-pill">05 &middot; FORECASTING DESIGN</span>
-        <h2>Leakage-Free Feature Engineering &amp; Chronological Split</h2>
+        <h2>Feature Engineering &amp; Chronological Split</h2>
       </div>
       <div class="grid-2">
         <div class="card border-blue">
-          <h3>Leakage-Free Lag Features</h3>
+          <h3>Date-Aligned Lag Features</h3>
           <ul>
-            <li>Date-aligned lags (<code>1, 2, 3, 4, 52</code> weeks) and 4-week rolling mean (<code>mean4</code>).</li>
+            <li>Date-aligned lags (<code>1, 2, 3, 52</code> weeks) and 4-week rolling mean (<code>mean4</code>).</li>
             <li>Calendar &amp; promo features: <code>week_of_year</code>, <code>month</code>, <code>event_days</code>, <code>snap_days</code>, planned <code>sell_price</code>.</li>
             <li>Target week's actual sales never used as input.</li>
           </ul>
@@ -787,7 +790,7 @@ def build_html(metrics: dict) -> None:
           <h3>Chronological Holdout Split</h3>
           <ul>
             <li><strong>Train:</strong> {meta['train_rows']:,} rows ({meta['train_start']} to {meta['train_end']})</li>
-            <li><strong>Test:</strong> {meta['test_rows']:,} rows — full 52 weeks ({meta['test_start']} to {meta['test_end']})</li>
+            <li><strong>Test:</strong> {meta['test_rows']:,} rows — {meta['test_weeks']} weeks ({meta['test_start']} to {meta['test_end']})</li>
             <li>All 3 rules &amp; 3 ML models scored on identical test rows.</li>
           </ul>
         </div>
@@ -819,7 +822,7 @@ def build_html(metrics: dict) -> None:
     <section class="slide">
       <div class="slide-head">
         <span class="tag-pill">07 &middot; HOLDOUT TRACKING</span>
-        <h2>52-Week Test Period: Actual vs Predicted Weekly Units</h2>
+        <h2>{meta['test_weeks']}-Week Test Period: Actual vs Predicted Weekly Units</h2>
       </div>
       <div class="chart-wrap">
         <img src="presentation_assets/chart_actual_vs_pred.png" alt="Actual vs Predicted">
@@ -851,7 +854,7 @@ def build_html(metrics: dict) -> None:
         </div>
         <div class="card border-sky">
           <h3>Tab 4: Model Evaluation</h3>
-          <p>Full 6-model benchmark, category MAE reduction, and 52-week holdout tracking — backed by a 409.7 KB artifact ready for Streamlit Cloud.</p>
+          <p>Full 6-model benchmark, category MAE reduction, and {meta['test_weeks']}-week holdout tracking — backed by a 409.7 KB artifact ready for Streamlit Cloud.</p>
         </div>
       </div>
       <div class="demo-cta mt-16">
@@ -880,7 +883,7 @@ def build_html(metrics: dict) -> None:
           <h3>Honest Limitations &amp; Next Steps</h3>
           <ul>
             <li><strong>Item Scope:</strong> 105 top-selling items from 10 stores (Walmart M5); slow movers may differ.</li>
-            <li><strong>Single Split:</strong> One 52-week chronological holdout; rolling CV is the next upgrade.</li>
+            <li><strong>Single Split:</strong> One {meta['test_weeks']}-week chronological holdout; rolling CV is the next upgrade.</li>
             <li><strong>Default Tuning:</strong> Sensible parameters used without exhaustive grid search.</li>
             <li><strong>Next Steps:</strong> Deploy to Streamlit Community Cloud and extend to long-tail SKUs.</li>
           </ul>
